@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { categoriesOf, hasChildren, childrenOf, recurring, saveTx, deleteTx } from '../store'
+import { categoriesOf, childrenOf, recurring, saveTx, deleteTx } from '../store'
 import { estimate, paymentsOf, scheduledPart } from '../recurring'
 import { isoDate, parseAmount, money } from '../format'
 import CatIcon from './CatIcon.vue'
@@ -37,17 +37,32 @@ const justSaved = ref(false) // кнопка на секунду показыв�
 const amountInput = ref(null)
 let flashTimer, savedTimer
 
-// в обёртку с подтипами записи не вносятся — кнопки только у подтипов, сгруппированных под ней;
-// подряд идущие обычные категории — общей сеткой
-const sections = computed(() => {
-  const out = []
+const COLUMNS = 4
+const categoryRows = computed(() => {
+  const rows = []
+  const parents = new Set()
   for (const c of categoriesOf(type.value)) {
-    if (c.parent && !hasChildren(c.id) && out.some((s) => s.group?.id === c.parent)) continue
-    if (hasChildren(c.id)) out.push({ key: c.id, group: c, items: childrenOf(c.id) })
-    else if (out.at(-1)?.group === null) out.at(-1).items.push(c)
-    else out.push({ key: 'grid-' + c.id, group: null, items: [c] })
+    // Подтипы выводим один раз вместе с заголовком. Сам источник выбрать нельзя.
+    if (parents.has(c.parent)) continue
+    const children = childrenOf(c.id)
+    const group = children.length ? c : null
+    if (group) parents.add(c.id)
+    const items = group ? children : [c]
+
+    // Группы идут по порядку, у большой группы повторяем заголовок на каждой строке.
+    // Одиночные категории заполняют свободные места сверху вниз, за пределами рамок.
+    for (let i = 0; i < items.length; i += COLUMNS) {
+      const part = items.slice(i, i + COLUMNS)
+      let row = group ? rows.at(-1) : rows.find((r) => r.free > 0)
+      if (!row || row.free < part.length) {
+        row = { key: part[0].id, parts: [], free: COLUMNS }
+        rows.push(row)
+      }
+      row.parts.push({ group, items: part, start: COLUMNS - row.free + 1 })
+      row.free -= part.length
+    }
   }
-  return out
+  return rows
 })
 const amount = computed(() => parseAmount(amountStr.value))
 // у выбранной категории есть регулярные платежи — предлагаем отметить запись как оплату
@@ -192,14 +207,24 @@ function remove() {
     </p>
 
     <Transition name="fade" mode="out-in">
-      <div :key="type" class="cat-sections">
-        <div v-for="s in sections" :key="s.key" :class="{ 'cat-group': s.group }">
-          <div v-if="s.group" class="cat-group-title"><CatIcon :icon="s.group.icon" :size="16" />{{ s.group.name }}</div>
-          <div class="categories">
-            <button v-for="c in s.items" :key="c.id" :class="{ active: category === c.name }" @click="pick(c.name)">
-              <CatIcon :icon="c.icon" :size="32" />{{ c.name }}
-            </button>
-          </div>
+      <div :key="type" class="categories" :style="{ '--columns': COLUMNS }">
+        <div v-for="row in categoryRows" :key="row.key" class="cat-line">
+          <template v-for="part in row.parts" :key="part.items[0].id">
+            <div v-if="part.group" class="cat-group-title" aria-hidden="true" :style="{ gridColumn: part.start + ' / span ' + part.items.length }">
+              <CatIcon v-if="part.items.length > 1" :icon="part.group.icon" :size="15" />{{ part.group.name }}
+            </div>
+            <div
+              class="cat-buttons" :class="{ 'cat-group': part.group }" :style="{ '--span': part.items.length }"
+              :role="part.group ? 'group' : undefined" :aria-label="part.group?.name"
+            >
+              <button
+                v-for="c in part.items" :key="c.id" :class="{ active: category === c.name }"
+                :aria-pressed="category === c.name" @click="pick(c.name)"
+              >
+                <CatIcon :icon="c.icon" :size="26" /><span>{{ c.name }}</span>
+              </button>
+            </div>
+          </template>
         </div>
       </div>
     </Transition>

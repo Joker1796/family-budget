@@ -130,14 +130,39 @@ small { color: var(--muted); }
 .amount.income { color: var(--income); }
 .row { display: flex; gap: 8px; }
 .row > .date-field { flex: none; min-width: 140px; }
-/* подтипы дохода на экране добавления — рамкой под названием источника */
-.cat-sections { display: flex; flex-direction: column; gap: 6px; }
-/* рамка выступает за сетку на свои отступы — кнопки внутри той же ширины, что и снаружи, столбцы совпадают */
-.cat-group { border: 1px solid var(--border); padding: 8px; margin: 0 -9px; display: flex; flex-direction: column; gap: 6px; }
-.cat-group-title { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
-.cat-group-title .cat-icon { color: var(--muted); }
-.categories { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.categories button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; font-size: 13px; }
+/* У каждой строки общий уровень заголовков и одинаковая высота кнопок внутри и вне рамок. */
+.categories {
+  --cat-gap: 10px; display: grid; gap: var(--cat-gap); isolation: isolate;
+  overflow-wrap: anywhere; -webkit-hyphens: auto; hyphens: auto;
+}
+.cat-line { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); column-gap: var(--cat-gap); }
+.cat-line:has(.cat-group) { padding-bottom: 5px; }
+.cat-buttons {
+  grid-row: 2; grid-column: span var(--span);
+  display: grid; grid-template-columns: repeat(var(--span), minmax(0, 1fr)); column-gap: var(--cat-gap);
+}
+/* Заголовок вписан в верхнюю грань. Рамка занимает только зазоры между кнопками. */
+.cat-group { position: relative; }
+.cat-group::before {
+  content: ''; position: absolute; inset: -13px -4px -5px; pointer-events: none;
+  border: 1px solid color-mix(in srgb, var(--muted) 32%, var(--border));
+}
+.cat-group-title {
+  grid-row: 1; place-self: end start; z-index: 1; max-width: 100%; margin-bottom: 4px; padding: 0 4px;
+  display: flex; align-items: center; gap: 5px; font-size: 13px; line-height: 16px;
+  background: var(--bg); color: color-mix(in srgb, var(--muted) 80%, var(--text));
+}
+.categories button {
+  display: grid; grid-template-rows: auto 1fr; place-items: center; gap: 4px;
+  min-height: 60px; min-width: 0; padding: 7px 2px 5px; font-size: 13px; line-height: 16px;
+}
+.categories button .cat-icon { color: var(--accent-text); }
+@media (max-width: 369px) {
+  .categories { margin-inline: -6px; }
+}
+@media (max-width: 356px) {
+  .categories button { font-size: 12px; padding-inline: 0; }
+}
 .categories button.active { background: var(--selected); border-color: var(--accent-text); box-shadow: inset 0 0 0 1px var(--accent-text); color: var(--on-selected); }
 .categories button.active .cat-icon { color: var(--on-selected); }
 /* предложение отметить запись как оплату регулярного платежа */
@@ -158,7 +183,6 @@ small { color: var(--muted); }
 .save-bar .primary.done { background: var(--accent-text); border-color: var(--accent-text); color: var(--bg); }
 .flash.ok { color: var(--accent-text); }
 button.link { border: none; background: none; padding: 0 0 0 8px; color: var(--accent-text); text-decoration: underline; }
-.categories .cat-icon { color: var(--accent-text); }
 .actions { display: flex; gap: 6px; margin-top: 20px; }
 .actions button { flex: 1; }
 
